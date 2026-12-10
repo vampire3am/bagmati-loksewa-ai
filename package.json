@@ -1,0 +1,42 @@
+{
+  "name": "bagmati-loksewa-ai",
+  "version": "1.0.0",
+  "private": true,
+  "description": "BAGMATI LOKSEWA AI – Complete Officer Seventh Level (Section Officer) Administration Service Preparation Platform for Bagmati Province Public Service Commission",
+  "scripts": {
+    "dev": "next dev -p 3000",
+    "build": "next build",
+    "vercel-build": "prisma generate && next build",
+    "postinstall": "prisma generate",
+    "start": "next start -p 3000",
+    "lint": "next lint",
+    "db:generate": "prisma generate",
+    "db:push": "prisma db push",
+    "db:migrate": "prisma migrate dev",
+    "db:seed": "tsx prisma/seed.ts",
+    "db:deploy": "prisma db push && tsx prisma/seed.ts",
+    "db:reset": "prisma db push --force-reset && tsx prisma/seed.ts",
+    "content:report": "tsx scripts/completeness-report.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@prisma/client": "^6.19.0",
+    "lucide-react": "^0.511.0",
+    "next": "^15.5.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "zod": "^3.25.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.1.0",
+    "@types/node": "^22.15.0",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "prisma": "^6.19.0",
+    "tailwindcss": "^4.1.0",
+    "tsx": "^4.20.0",
+    "typescript": "^5.8.0",
+    "vitest": "^3.2.0"
+  }
+}

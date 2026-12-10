@@ -1,0 +1,18 @@
+// Production PostgreSQL + pgvector Schema
+// Usage: npx prisma migrate deploy --schema=prisma/schema.postgresql.prisma
+
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  extensions = [vector]
+}
+
+// Note: Mirror all models from prisma/schema.prisma and add native pgvector column on KnowledgeChunk:
+// embedding Unsupported("vector(1536)")?
+// Create IVFFlat/HNSW index in migration:
+// CREATE INDEX knowledge_chunk_embedding_idx ON "KnowledgeChunk" USING hnsw (embedding vector_cosine_ops);

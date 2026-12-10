@@ -1,0 +1,479 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model User {
+  id              String    @id @default(cuid())
+  email           String    @unique
+  name            String
+  passwordHash    String
+  role            String    @default("STUDENT") // STUDENT | REVIEWER | ADMIN
+  preferredLang   String    @default("ne") // ne | en | bilingual
+  dailyStudyHours Float     @default(4)
+  targetExamDate  DateTime?
+  streakDays      Int       @default(1)
+  lastActiveDate  DateTime  @default(now())
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  sessions              Session[]
+  topicProgress         TopicProgress[]
+  bookmarks             Bookmark[]
+  mcqAttempts           McqAttempt[]
+  mockAttempts          MockAttempt[]
+  subjectiveSubmissions SubjectiveSubmission[]
+  flashcardReviews      FlashcardReview[]
+  personalFlashcards    Flashcard[]
+  aiConversations       AiConversation[]
+  studyPlanItems        StudyPlanItem[]
+  studyLogs             StudyLog[]
+  uploadedAssets        UploadedAsset[]
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  tokenHash String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model SyllabusVersion {
+  id              String   @id @default(cuid())
+  code            String   @unique
+  titleNe         String
+  titleEn         String
+  effectiveDateBS String
+  effectiveDateAD String
+  sourceUrl       String
+  portalPageUrl   String
+  officialPdfPath String
+  isCurrent       Boolean  @default(true)
+  totalMarks      Int      @default(450)
+  notesNe         String
+  notesEn         String
+  retrievedAt     DateTime @default(now())
+
+  papers SyllabusPaper[]
+}
+
+model SyllabusPaper {
+  id                 String  @id @default(cuid())
+  versionId          String
+  paperNumber        Int
+  code               String  @unique
+  phase              String // FIRST_PHASE_OBJECTIVE | SECOND_PHASE_SUBJECTIVE | FINAL_PHASE
+  titleNe            String
+  titleEn            String
+  fullMarks          Int
+  passMarks          Int
+  durationMinutes    Int
+  questionFormatNe   String
+  questionFormatEn   String
+  negativeMarkingPct Float   @default(0)
+  sortOrder          Int
+
+  version  SyllabusVersion   @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  sections SyllabusSection[]
+  mocks    MockExam[]
+}
+
+model SyllabusSection {
+  id               String @id @default(cuid())
+  paperId          String
+  code             String @unique
+  titleNe          String
+  titleEn          String
+  marks            Int
+  questionCount    Int
+  marksPerQuestion Float
+  sortOrder        Int
+
+  paper SyllabusPaper  @relation(fields: [paperId], references: [id], onDelete: Cascade)
+  units SyllabusUnit[]
+}
+
+model SyllabusUnit {
+  id                 String  @id @default(cuid())
+  sectionId          String
+  code               String  @unique
+  subjectArea        String
+  titleNe            String
+  titleEn            String
+  subtopicsNe        String
+  subtopicsEn        String
+  isOfficialSyllabus Boolean @default(true)
+  sortOrder          Int
+
+  section        SyllabusSection @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  textbookTopic  TextbookTopic?
+  progress       TopicProgress[]
+  mcqQuestions   McqQuestion[]
+  flashcards     Flashcard[]
+  studyPlanItems StudyPlanItem[]
+  studyLogs      StudyLog[]
+  knowledgeChunks KnowledgeChunk[]
+}
+
+model TextbookTopic {
+  id                 String    @id @default(cuid())
+  unitId             String    @unique
+  slug               String    @unique
+  titleNe            String
+  titleEn            String
+  verificationStatus String    @default("HUMAN_VERIFIED") // DRAFT | AI_REVIEWED | HUMAN_VERIFIED | PUBLISHED
+  isOfficialSyllabus Boolean   @default(true)
+  contentJson        String
+  sourceUrlsJson     String
+  lastReviewedBy     String?
+  lastReviewedAt     DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  unit SyllabusUnit @relation(fields: [unitId], references: [id], onDelete: Cascade)
+}
+
+model LegalAct {
+  id                    String    @id @default(cuid())
+  slug                  String    @unique
+  titleNe               String
+  titleEn               String
+  yearBS                String
+  jurisdiction          String // FEDERAL | BAGMATI_PROVINCE
+  isOfficialSyllabus    Boolean   @default(true)
+  mappedUnitCode        String
+  purposeNe             String
+  purposeEn             String
+  scopeNe               String
+  scopeEn               String
+  keyProvisionsJson     String
+  definitionsJson       String
+  authoritiesJson       String
+  amendmentsJson        String
+  practicalExamplesJson String
+  examQuestionsJson     String
+  sourceUrl             String
+  verifiedAt            DateTime  @default(now())
+  verificationStatus    String    @default("HUMAN_VERIFIED")
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+}
+
+model TopicProgress {
+  id            String    @id @default(cuid())
+  userId        String
+  unitId        String
+  status        String    @default("NOT_STARTED") // NOT_STARTED | IN_PROGRESS | COMPLETED | REVISED
+  masteryPercent Int      @default(0)
+  revisionCount Int       @default(0)
+  lastStudiedAt DateTime?
+  notes         String    @default("")
+  updatedAt     DateTime  @updatedAt
+
+  user User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  unit SyllabusUnit @relation(fields: [unitId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, unitId])
+}
+
+model Bookmark {
+  id        String   @id @default(cuid())
+  userId    String
+  itemType  String // TOPIC | MCQ | FLASHCARD | CURRENT_AFFAIRS | LAW | PREVIOUS_PAPER
+  itemId    String
+  label     String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, itemType, itemId])
+}
+
+model KnowledgeChunk {
+  id            String   @id @default(cuid())
+  sourceType    String // SYLLABUS | TEXTBOOK | LAW | CURRENT_AFFAIRS | PREVIOUS_PAPER
+  sourceId      String
+  unitId        String?
+  title         String
+  language      String   @default("bilingual")
+  content       String
+  citation      String
+  sourceUrl     String
+  verified      Boolean  @default(true)
+  embeddingJson String
+  createdAt     DateTime @default(now())
+
+  unit SyllabusUnit? @relation(fields: [unitId], references: [id], onDelete: SetNull)
+
+  @@index([sourceType])
+  @@index([unitId])
+}
+
+model AiConversation {
+  id        String      @id @default(cuid())
+  userId    String
+  unitId    String?
+  title     String
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+  messages  AiMessage[]
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model AiMessage {
+  id             String   @id @default(cuid())
+  conversationId String
+  role           String // USER | ASSISTANT
+  content        String
+  citationsJson  String   @default("[]")
+  provider       String   @default("local-rag")
+  createdAt      DateTime @default(now())
+
+  conversation AiConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+}
+
+model McqQuestion {
+  id                 String   @id @default(cuid())
+  unitId             String
+  subjectArea        String
+  difficulty         String   @default("LEVEL_1") // LEVEL_1 | LEVEL_2 | HARD
+  questionNe         String
+  questionEn         String
+  optionsJson        String
+  correctIndex       Int
+  explanationNe      String
+  explanationEn      String
+  source             String
+  isPreviousYear     Boolean  @default(false)
+  verifiedYearBS     String?
+  verificationStatus String   @default("PUBLISHED")
+  createdAt          DateTime @default(now())
+
+  unit     SyllabusUnit @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  attempts McqAttempt[]
+
+  @@index([unitId])
+  @@index([subjectArea])
+}
+
+model McqAttempt {
+  id            String   @id @default(cuid())
+  userId        String
+  questionId    String
+  selectedIndex Int
+  isCorrect     Boolean
+  timeSpentSec  Int      @default(30)
+  mode          String   @default("PRACTICE") // PRACTICE | TIMED | MOCK
+  createdAt     DateTime @default(now())
+
+  user     User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  question McqQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+model MockExam {
+  id                 String   @id @default(cuid())
+  paperId            String
+  titleNe            String
+  titleEn            String
+  examType           String // OBJECTIVE | SUBJECTIVE | FULL_SIMULATION
+  durationMinutes    Int
+  fullMarks          Int
+  passMarks          Int
+  negativeMarkingPct Float    @default(20)
+  questionsJson      String
+  createdAt          DateTime @default(now())
+
+  paper    SyllabusPaper @relation(fields: [paperId], references: [id], onDelete: Cascade)
+  attempts MockAttempt[]
+}
+
+model MockAttempt {
+  id                   String   @id @default(cuid())
+  userId               String
+  mockExamId           String
+  examType             String
+  answersJson          String
+  score                Float
+  maxScore             Float
+  correctCount         Int      @default(0)
+  wrongCount           Int      @default(0)
+  skippedCount         Int      @default(0)
+  accuracyPct          Float    @default(0)
+  timeTakenSec         Int      @default(0)
+  subjectBreakdownJson String   @default("{}")
+  aiFeedbackJson       String   @default("{}")
+  submittedAt          DateTime @default(now())
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  mockExam MockExam @relation(fields: [mockExamId], references: [id], onDelete: Cascade)
+
+  @@index([userId, submittedAt])
+}
+
+model SubjectiveSubmission {
+  id             String   @id @default(cuid())
+  userId         String
+  unitId         String?
+  paperCode      String
+  questionNe     String
+  questionEn     String
+  marks          Int      @default(10)
+  answerText     String
+  language       String   @default("ne")
+  aiFeedbackJson String
+  createdAt      DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Flashcard {
+  id              String   @id @default(cuid())
+  unitId          String?
+  category        String
+  frontNe         String
+  frontEn         String
+  backNe          String
+  backEn          String
+  hintNe          String   @default("")
+  isAutoGenerated Boolean  @default(false)
+  createdByUserId String?
+  createdAt       DateTime @default(now())
+
+  unit      SyllabusUnit?     @relation(fields: [unitId], references: [id], onDelete: SetNull)
+  createdBy User?             @relation(fields: [createdByUserId], references: [id], onDelete: SetNull)
+  reviews   FlashcardReview[]
+
+  @@index([category])
+}
+
+model FlashcardReview {
+  id           String   @id @default(cuid())
+  userId       String
+  flashcardId  String
+  easeFactor   Float    @default(2.5)
+  intervalDays Int      @default(0)
+  repetitions  Int      @default(0)
+  dueAt        DateTime @default(now())
+  lastRating   Int      @default(0)
+  updatedAt    DateTime @updatedAt
+
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  flashcard Flashcard @relation(fields: [flashcardId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, flashcardId])
+  @@index([userId, dueAt])
+}
+
+model CurrentAffair {
+  id                 String   @id @default(cuid())
+  titleNe            String
+  titleEn            String
+  category           String // NATIONAL | INTERNATIONAL | BAGMATI_PROVINCE | GOV_DECISION | APPOINTMENT | POLICY_LAW | ECONOMY | REPORT
+  period             String   @default("DAILY") // DAILY | WEEKLY | MONTHLY
+  summaryNe          String
+  summaryEn          String
+  examRelevanceNe    String
+  examRelevanceEn    String
+  mappedUnitCode     String
+  sourceName         String
+  sourceUrl          String
+  publishedDate      String
+  retrievedAt        DateTime @default(now())
+  verificationStatus String   @default("HUMAN_VERIFIED")
+  mcqJson            String   @default("[]")
+  createdAt          DateTime @default(now())
+
+  @@index([category])
+  @@index([period])
+}
+
+model SyncLog {
+  id           String   @id @default(cuid())
+  sourceName   String
+  sourceUrl    String
+  status       String // SUCCESS | PARTIAL | FAILED
+  itemsFetched Int      @default(0)
+  itemsSaved   Int      @default(0)
+  message      String
+  syncedAt     DateTime @default(now())
+}
+
+model PreviousPaper {
+  id                 String   @id @default(cuid())
+  yearBS             String
+  paperCode          String
+  titleNe            String
+  titleEn            String
+  status             String   @default("AWAITING_VERIFIED_SOURCE") // AVAILABLE | AWAITING_VERIFIED_SOURCE
+  pdfUrl             String?
+  sourceUrl          String
+  verified           Boolean  @default(false)
+  questionsJson      String   @default("[]")
+  topicFrequencyJson String   @default("[]")
+  createdAt          DateTime @default(now())
+}
+
+model StudyPlanItem {
+  id             String    @id @default(cuid())
+  userId         String
+  unitId         String?
+  title          String
+  scheduledDate  DateTime
+  plannedMinutes Int       @default(60)
+  itemType       String    @default("STUDY") // STUDY | REVISION | MCQ | FLASHCARD | MOCK | GK
+  completed      Boolean   @default(false)
+  completedAt    DateTime?
+  createdAt      DateTime  @default(now())
+
+  user User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  unit SyllabusUnit? @relation(fields: [unitId], references: [id], onDelete: SetNull)
+
+  @@index([userId, scheduledDate])
+}
+
+model StudyLog {
+  id           String   @id @default(cuid())
+  userId       String
+  unitId       String?
+  minutesSpent Int
+  activityType String // TEXTBOOK | MCQ | FLASHCARD | MOCK | AI_TUTOR | CURRENT_AFFAIRS
+  loggedDate   DateTime @default(now())
+
+  user User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  unit SyllabusUnit? @relation(fields: [unitId], references: [id], onDelete: SetNull)
+
+  @@index([userId, loggedDate])
+}
+
+model SystemConfig {
+  key       String   @id
+  valueJson String
+  updatedAt DateTime @updatedAt
+}
+
+model UploadedAsset {
+  id           String   @id @default(cuid())
+  filename     String
+  originalName String
+  mimeType     String
+  sizeBytes    Int
+  storagePath  String
+  category     String   @default("DOCUMENT")
+  uploadedById String?
+  createdAt    DateTime @default(now())
+
+  uploadedBy User? @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
+}

@@ -1,0 +1,19 @@
+{
+  "name": "BAGMATI LOKSEWA AI — अधिकृत सातौँ तह तयारी",
+  "short_name": "Bagmati Loksewa AI",
+  "description": "Complete AI-powered preparation platform for Bagmati Province PSC Officer 7th Level (Section Officer - General Administration)",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#1e3a8a",
+  "orientation": "portrait-primary",
+  "lang": "ne",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

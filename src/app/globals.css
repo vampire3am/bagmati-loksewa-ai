@@ -1,0 +1,181 @@
+@import "tailwindcss";
+
+:root {
+  /* Perceptually uniform OKLCH palette — Warm Himalayan Alabaster & Deep Obsidian */
+  --bg-page-light: oklch(98.4% 0.005 82);
+  --bg-page-dark: oklch(13.5% 0.012 260);
+
+  --bg-surface-light: oklch(99.6% 0.002 82);
+  --bg-surface-dark: oklch(16.8% 0.014 260);
+
+  --bg-subtle-light: oklch(95.8% 0.007 82);
+  --bg-subtle-dark: oklch(20.5% 0.016 260);
+
+  --text-primary-light: oklch(18% 0.014 260);
+  --text-primary-dark: oklch(95% 0.006 82);
+
+  --text-muted-light: oklch(46% 0.014 260);
+  --text-muted-dark: oklch(68% 0.012 260);
+
+  --border-light: oklch(89.5% 0.008 82);
+  --border-dark: oklch(26% 0.016 260);
+
+  /* Single restrained sovereign accent (Nepal Crimson) + Academic Ink */
+  --brand-light: oklch(22% 0.03 260);
+  --brand-dark: oklch(93% 0.008 82);
+
+  --accent-crimson-light: oklch(48% 0.19 18);
+  --accent-crimson-dark: oklch(68% 0.17 18);
+
+  --bg-page: var(--bg-page-light);
+  --bg-surface: var(--bg-surface-light);
+  --bg-subtle: var(--bg-subtle-light);
+  --text-primary: var(--text-primary-light);
+  --text-muted: var(--text-muted-light);
+  --border-color: var(--border-light);
+  --brand: var(--brand-light);
+  --accent-crimson: var(--accent-crimson-light);
+
+  --ease-expo: cubic-bezier(0.16, 1, 0.3, 1);
+
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg-page: var(--bg-page-dark);
+    --bg-surface: var(--bg-surface-dark);
+    --bg-subtle: var(--bg-subtle-dark);
+    --text-primary: var(--text-primary-dark);
+    --text-muted: var(--text-muted-dark);
+    --border-color: var(--border-dark);
+    --brand: var(--brand-dark);
+    --accent-crimson: var(--accent-crimson-dark);
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg-page: var(--bg-page-dark);
+  --bg-surface: var(--bg-surface-dark);
+  --bg-subtle: var(--bg-subtle-dark);
+  --text-primary: var(--text-primary-dark);
+  --text-muted: var(--text-muted-dark);
+  --border-color: var(--border-dark);
+  --brand: var(--brand-dark);
+  --accent-crimson: var(--accent-crimson-dark);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+html {
+  accent-color: var(--accent-crimson);
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--bg-page);
+  color: var(--text-primary);
+  font-family: var(--font-devanagari), var(--font-sans), system-ui, -apple-system, sans-serif;
+  line-height: 1.65;
+  min-height: 100dvh;
+  overflow-wrap: break-word;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+h1, h2, h3, h4 {
+  text-wrap: balance;
+}
+
+p, li, blockquote {
+  text-wrap: pretty;
+}
+
+.font-display {
+  font-family: var(--font-display), var(--font-devanagari), Georgia, serif;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.card-surface {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: 0.875rem;
+}
+
+.subtle-surface {
+  background-color: var(--bg-subtle);
+  border: 1px solid var(--border-color);
+}
+
+.hairline-t {
+  border-top: 1px solid var(--border-color);
+}
+
+.hairline-b {
+  border-bottom: 1px solid var(--border-color);
+}
+
+.text-muted {
+  color: var(--text-muted);
+}
+
+.text-crimson {
+  color: var(--accent-crimson);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent-crimson);
+  outline-offset: 3px;
+}
+
+.heading-fluid {
+  font-size: clamp(1.4rem, 1.05rem + 1.4vw, 2.15rem);
+  line-height: 1.22;
+  letter-spacing: -0.02em;
+}
+
+.hero-display {
+  font-size: clamp(2.25rem, 1.5rem + 3.2vw, 4.35rem);
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+}
+
+/* Subdued Impeccable entrance motion strictly honoring reduced motion */
+@keyframes impeccable-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.reveal {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: impeccable-rise 0.65s var(--ease-expo) both;
+  }
+}
+
+.reveal-delay-1 {
+  @media (prefers-reduced-motion: no-preference) {
+    animation-delay: 80ms;
+  }
+}
+
+.reveal-delay-2 {
+  @media (prefers-reduced-motion: no-preference) {
+    animation-delay: 160ms;
+  }
+}
+
+.transition-expo {
+  transition: transform 0.35s var(--ease-expo), opacity 0.35s var(--ease-expo), border-color 0.25s ease, background-color 0.25s ease, color 0.25s ease;
+}
