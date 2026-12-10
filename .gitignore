@@ -8,3 +8,6 @@ uploads/
 coverage/
 *.log
 .DS_Store
+
+tsbuildinfo
+*.tsbuildinfo
