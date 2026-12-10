@@ -3,7 +3,8 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import crypto from "node:crypto";
 import { prisma } from "@/lib/db";
-import { getActiveOrDemoUser } from "@/lib/auth/session";
+import { getCurrentUser } from "@/lib/auth/session";
+import { isTrustedOrigin } from "@/lib/security/origin";
 
 const ALLOWED_MIME = new Set([
   "application/pdf",
@@ -14,8 +15,13 @@ const ALLOWED_MIME = new Set([
 const MAX_BYTES = 10 * 1024 * 1024; // 10MB
 
 export async function POST(request: Request) {
-  const user = await getActiveOrDemoUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!isTrustedOrigin(request)) {
+    return NextResponse.json({ error: "Forbidden cross-origin request" }, { status: 403 });
+  }
+  const user = await getCurrentUser();
+  if (!user || (user.role !== "ADMIN" && user.role !== "REVIEWER")) {
+    return NextResponse.json({ error: "Admin authentication required for uploads" }, { status: 403 });
+  }
 
   try {
     const formData = await request.formData();

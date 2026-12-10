@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import { callGeminiRaw } from "@/lib/ai/provider";
 import { computeLocalEmbedding } from "@/lib/ai/vector-store";
 import { checkRateLimit, getClientIp } from "@/lib/security/rate-limit";
+import { isTrustedOrigin } from "@/lib/security/origin";
 
 const generateSchema = z.discriminatedUnion("type", [
   z.object({
@@ -37,7 +38,10 @@ const generateSchema = z.discriminatedUnion("type", [
 ]);
 
 export async function POST(request: Request) {
-  const rl = checkRateLimit(`ai-gen:${getClientIp(request)}`, 25, 60_000);
+  if (!isTrustedOrigin(request)) {
+    return NextResponse.json({ error: "Forbidden cross-origin request" }, { status: 403 });
+  }
+  const rl = checkRateLimit(`ai-gen:${getClientIp(request)}`, 15, 60_000);
   if (!rl.allowed) {
     return NextResponse.json({ error: "कृपया एकैछिन पर्खनुहोस् (Rate limit reached)." }, { status: 429 });
   }

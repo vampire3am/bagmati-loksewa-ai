@@ -1,10 +1,14 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
-import { getActiveOrDemoUser, getCurrentUser } from "@/lib/auth/session";
+import { getCurrentUser } from "@/lib/auth/session";
 import { computeLocalEmbedding } from "@/lib/ai/vector-store";
+import { isTrustedOrigin } from "@/lib/security/origin";
 
 export async function GET() {
+  const authed = await getCurrentUser();
+  const isAdmin = authed && (authed.role === "ADMIN" || authed.role === "REVIEWER");
+
   const [topics, users, syncLogs, configRow, mcqCount, flashcardCount, lawCount, chunkCount] =
     await Promise.all([
       prisma.textbookTopic.findMany({
@@ -41,6 +45,7 @@ export async function GET() {
   };
 
   return NextResponse.json({
+    isAdmin: Boolean(isAdmin),
     stats: {
       totalTopics: topics.length,
       mcqCount,
@@ -64,7 +69,7 @@ export async function GET() {
       flashcardCount: t.unit._count.flashcards,
       lastReviewedAt: t.lastReviewedAt,
     })),
-    users,
+    users: isAdmin ? users : [],
     syncLogs,
   });
 }
@@ -95,14 +100,17 @@ const addMcqSchema = z.object({
 });
 
 export async function POST(request: Request) {
-  const authed = await getCurrentUser();
-  const active = authed ?? (await getActiveOrDemoUser());
-  if (!active) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-
-  // Enforce RBAC for real logged-in non-admin users (allow demo exploration if explicitly logged in as ADMIN)
-  if (authed && authed.role !== "ADMIN" && authed.role !== "REVIEWER") {
-    return NextResponse.json({ error: "Admin or Reviewer role required (Sign in with admin@bagmatiloksewa.np)" }, { status: 403 });
+  if (!isTrustedOrigin(request)) {
+    return NextResponse.json({ error: "Forbidden cross-origin request" }, { status: 403 });
   }
+  const authed = await getCurrentUser();
+  if (!authed || (authed.role !== "ADMIN" && authed.role !== "REVIEWER")) {
+    return NextResponse.json(
+      { error: "प्रशासक अनुमति आवश्यक छ। कृपया /settings मा Admin खाताबाट लगइन गर्नुहोस्।" },
+      { status: 403 }
+    );
+  }
+  const active = authed;
 
   try {
     const body = await request.json();

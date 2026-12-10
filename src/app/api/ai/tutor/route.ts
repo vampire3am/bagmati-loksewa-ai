@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import { getActiveOrDemoUser } from "@/lib/auth/session";
 import { askAiTutor } from "@/lib/ai/provider";
 import { checkRateLimit, getClientIp } from "@/lib/security/rate-limit";
+import { isTrustedOrigin } from "@/lib/security/origin";
 
 const tutorSchema = z.object({
   prompt: z.string().min(2).max(2500),
@@ -39,7 +40,10 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const rl = checkRateLimit(`ai:${getClientIp(request)}`, 30, 60_000);
+  if (!isTrustedOrigin(request)) {
+    return NextResponse.json({ error: "Forbidden cross-origin request" }, { status: 403 });
+  }
+  const rl = checkRateLimit(`ai:${getClientIp(request)}`, 20, 60_000);
   if (!rl.allowed) {
     return NextResponse.json({ error: "AI rate limit exceeded. Please wait a moment." }, { status: 429 });
   }

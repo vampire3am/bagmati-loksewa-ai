@@ -1,4 +1,7 @@
 import { RetrievedChunk, searchKnowledgeBase } from "./vector-store";
+import { assertServerOnly } from "@/lib/security/origin";
+
+assertServerOnly("ai/provider");
 
 export interface TutorRequest {
   prompt: string;
@@ -44,12 +47,16 @@ export async function callGeminiRaw(
   const uniqueModels = Array.from(new Set(GEMINI_FALLBACK_MODELS));
   for (const model of uniqueModels) {
     try {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      // Send API key in header (never in URL query string) so it cannot leak into logs or proxies
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 22000);
       const res = await fetch(url, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": apiKey,
+        },
         signal: controller.signal,
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: systemPrompt }] },
