@@ -109,12 +109,22 @@ p, li, blockquote {
 .card-surface {
   background-color: var(--bg-surface);
   border: 1px solid var(--border-color);
-  border-radius: 0.875rem;
+  border-radius: 0.75rem;
 }
 
 .subtle-surface {
   background-color: var(--bg-subtle);
   border: 1px solid var(--border-color);
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-color);
+  border-radius: 999px;
 }
 
 .hairline-t {
