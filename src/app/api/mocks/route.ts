@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { getActiveOrDemoUser } from "@/lib/auth/session";
-import { evaluateSubjectivePracticeAnswer } from "@/lib/ai/provider";
+import { evaluateSubjectiveWithGemini } from "@/lib/ai/provider";
+import { scorePaper1Objective } from "@/lib/scoring";
 
 const submitObjectiveSchema = z.object({
   type: z.literal("OBJECTIVE"),
@@ -103,7 +104,8 @@ export async function POST(request: Request) {
       if (!parsed.success) {
         return NextResponse.json({ error: "उत्तर कम्तीमा १५ अक्षरको हुनुपर्छ। (Answer too short)" }, { status: 400 });
       }
-      const feedback = evaluateSubjectivePracticeAnswer(
+      const feedback = await evaluateSubjectiveWithGemini(
+        parsed.data.paperCode,
         parsed.data.questionNe,
         parsed.data.answerText,
         parsed.data.marks
@@ -136,7 +138,7 @@ export async function POST(request: Request) {
 
     const configRow = await prisma.systemConfig.findUnique({ where: { key: "exam_rules" } });
     const examRules = configRow ? JSON.parse(configRow.valueJson) : { paper1NegativeMarkingPct: 20 };
-    const negPct = (examRules.paper1NegativeMarkingPct ?? mock.negativeMarkingPct) / 100;
+    const negPct = examRules.paper1NegativeMarkingPct ?? mock.negativeMarkingPct ?? 20;
 
     const qIds = JSON.parse(mock.questionsJson) as string[];
     const questions = await prisma.mcqQuestion.findMany({ where: { id: { in: qIds } } });
@@ -163,10 +165,13 @@ export async function POST(request: Request) {
       }
     }
 
-    const rawScore = correctCount - wrongCount * negPct;
-    const score = Number(Math.max(0, rawScore).toFixed(2));
-    const attempted = correctCount + wrongCount;
-    const accuracyPct = attempted > 0 ? Math.round((correctCount / attempted) * 100) : 0;
+    const officialScore = scorePaper1Objective({
+      totalQuestions: questions.length,
+      correct: correctCount,
+      wrong: wrongCount,
+      skipped: skippedCount,
+      negativeMarkingPct: negPct,
+    });
 
     const attempt = await prisma.mockAttempt.create({
       data: {
@@ -174,12 +179,12 @@ export async function POST(request: Request) {
         mockExamId: mock.id,
         examType: "OBJECTIVE",
         answersJson: JSON.stringify(parsed.data.answers),
-        score,
+        score: officialScore.netScore,
         maxScore: questions.length,
         correctCount,
         wrongCount,
         skippedCount,
-        accuracyPct,
+        accuracyPct: officialScore.accuracyPct,
         timeTakenSec: parsed.data.timeTakenSec,
         subjectBreakdownJson: JSON.stringify(subjectBreakdown),
       },
@@ -196,8 +201,9 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         attempt,
-        negativeDeduction: Number((wrongCount * negPct).toFixed(2)),
-        passed: score >= mock.passMarks,
+        officialScore,
+        negativeDeduction: officialScore.negativeDeduction,
+        passed: officialScore.passed,
         subjectBreakdown,
       },
       { status: 201 }

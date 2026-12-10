@@ -6,7 +6,13 @@
   "regions": ["sin1"],
   "functions": {
     "src/app/api/ai/tutor/route.ts": {
-      "maxDuration": 30
+      "maxDuration": 45
+    },
+    "src/app/api/ai/generate/route.ts": {
+      "maxDuration": 60
+    },
+    "src/app/api/mocks/route.ts": {
+      "maxDuration": 45
     },
     "src/app/api/current-affairs/route.ts": {
       "maxDuration": 30

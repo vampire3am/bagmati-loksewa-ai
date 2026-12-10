@@ -44,6 +44,29 @@ export default function FlashcardsPage() {
   const [showCreator, setShowCreator] = useState(false);
   const [form, setForm] = useState({ category: "Bagmati GK", frontNe: "", backNe: "", hintNe: "" });
   const [statusMsg, setStatusMsg] = useState("");
+  const [generatingAi, setGeneratingAi] = useState(false);
+
+  const generateAiFlashcards = async () => {
+    if (generatingAi) return;
+    setGeneratingAi(true);
+    try {
+      const targetCat = category === "ALL" ? "Bagmati GK" : category;
+      const res = await fetch("/api/ai/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ type: "flashcards", category: targetCat, count: 8 }),
+      });
+      const d = await res.json();
+      if (res.ok && d.generated) {
+        setStatusMsg(`✨ Gemini AI (${d.provider}) बाट ${d.generated} नयाँ "${targetCat}" फ्ल्यासकार्ड Neon मा थपियो!`);
+        await load();
+      } else {
+        setStatusMsg(d.error || "फ्ल्यासकार्ड उत्पादन हुन सकेन।");
+      }
+    } finally {
+      setGeneratingAi(false);
+    }
+  };
 
   const load = async () => {
     const params = new URLSearchParams();
@@ -113,13 +136,23 @@ export default function FlashcardsPage() {
             आज पुनरावलोकन बाँकी (Due): <strong>{dueCount}</strong> • अफलाइन क्यास समर्थित (PWA Offline Ready)
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => setShowCreator((v) => !v)}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-900 text-white text-xs font-bold hover:bg-blue-800 transition shrink-0"
-        >
-          <Plus className="w-4 h-4" /> नयाँ कार्ड थप्नुहोस्
-        </button>
+        <div className="flex flex-wrap gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={generateAiFlashcards}
+            disabled={generatingAi}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[var(--accent-crimson)] text-white text-xs font-bold hover:opacity-90 disabled:opacity-50 transition"
+          >
+            <Sparkles className="w-4 h-4" /> {generatingAi ? "बनाउँदैछ..." : "AI बाट +८ कार्ड बनाउनुहोस्"}
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowCreator((v) => !v)}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[var(--brand)] text-[var(--bg-surface)] text-xs font-bold hover:opacity-90 transition"
+          >
+            <Plus className="w-4 h-4" /> नयाँ कार्ड थप्नुहोस्
+          </button>
+        </div>
       </div>
 
       {showCreator && (

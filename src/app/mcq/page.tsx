@@ -1,8 +1,9 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { CheckCircle2, XCircle, Shuffle, Bookmark, RotateCcw, Clock } from "lucide-react";
+import { CheckCircle2, XCircle, Shuffle, Bookmark, RotateCcw, Clock, Sparkles, Loader2 } from "lucide-react";
 import { useApp } from "@/components/AppContext";
+import { scorePaper1Objective } from "@/lib/scoring";
 
 interface McqItem {
   id: string;
@@ -32,6 +33,9 @@ export default function McqPage() {
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [bookmarked, setBookmarked] = useState<Record<string, boolean>>({});
   const [loading, setLoading] = useState(true);
+  const [genCount, setGenCount] = useState(10);
+  const [generating, setGenerating] = useState(false);
+  const [genBanner, setGenBanner] = useState("");
 
   const loadQuestions = async (shuffle = false) => {
     setLoading(true);
@@ -60,6 +64,36 @@ export default function McqPage() {
     }, 1000);
     return () => clearInterval(timer);
   }, [timedMode]);
+
+  const generateUnlimitedMcqs = async () => {
+    if (generating) return;
+    setGenerating(true);
+    setGenBanner("");
+    try {
+      const res = await fetch("/api/ai/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          type: "mcq",
+          subjectArea: subject,
+          difficulty: difficulty === "ALL" ? "LEVEL_1" : difficulty,
+          count: genCount,
+          saveToBank: true,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.questions?.length) {
+        setQuestions((prev) => [...data.questions, ...prev]);
+        setGenBanner(
+          `✨ Gemini AI (${data.provider}) बाट ${data.generated} नयाँ आधिकारिक पाठ्यक्रम आधारित MCQ उत्पादन भई Neon डेटाबेसमा सुरक्षित भयो!`
+        );
+      } else {
+        setGenBanner(data.error || "MCQ उत्पादन गर्न सकिएन। पुनः प्रयास गर्नुहोस्।");
+      }
+    } finally {
+      setGenerating(false);
+    }
+  };
 
   const selectOption = async (q: McqItem, idx: number) => {
     if (answers[q.id] !== undefined) return;
@@ -90,25 +124,32 @@ export default function McqPage() {
   const attempted = Object.keys(answers).length;
   const correct = questions.filter((q) => answers[q.id] === q.correctIndex).length;
   const wrong = attempted - correct;
-  const netScore = Number(Math.max(0, correct - wrong * (negPct / 100)).toFixed(2));
+  const skipped = Math.max(0, questions.length - attempted);
+  const official = scorePaper1Objective({
+    totalQuestions: Math.max(1, attempted),
+    correct,
+    wrong,
+    skipped: 0,
+    negativeMarkingPct: negPct,
+  });
 
   return (
     <div className="space-y-5">
       <div className="card-surface p-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div>
           <h1 className="heading-fluid font-extrabold">
-            {lang === "en" ? "MCQ Question Bank (Paper I & Subject-Wise)" : "वस्तुगत प्रश्न बैंक (MCQ Practice Engine)"}
+            {lang === "en" ? "Unlimited MCQ Question Bank (All Subjects)" : "असीमित वस्तुगत प्रश्न बैंक (सबै विषय — Gemini AI + Neon)"}
           </h1>
           <p className="text-xs sm:text-sm text-muted mt-1">
-            आधिकारिक नियम: प्रत्येक गलत उत्तरमा <strong>{negPct}% अङ्क कट्टा</strong> हुन्छ (प्रशासक प्यानलबाट सम्पादनयोग्य)। अभ्यास प्रश्नहरूलाई कहिल्यै नक्कली विगत वर्षको प्रश्न भनिँदैन।
+            आधिकारिक बागमती नियम: प्रत्येक सही +१.००, प्रत्येक गलत <strong>−{(negPct / 100).toFixed(2)} ({negPct}%)</strong>, उत्तीर्णङ्क <strong>४०%</strong> (प्रथम पत्रको १००% अङ्क दोस्रो चरणमा जोडिने)।
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          <div className="px-3 py-2 rounded-xl subtle-surface font-bold">
+        <div className="flex flex-wrap items-center gap-2 text-xs tabular-nums">
+          <div className="px-3.5 py-2 rounded-xl subtle-surface font-bold">
             सही: <span className="text-emerald-600">{correct}</span> • गलत:{" "}
-            <span className="text-rose-600">{wrong}</span> • खुद अङ्क:{" "}
-            <span className="text-blue-700 dark:text-blue-400">{netScore}</span>
+            <span className="text-rose-600">{wrong} (−{official.negativeDeduction})</span> • खुद:{" "}
+            <span className="text-crimson">{official.netScore}</span> ({official.accuracyPct}% शुद्धता • बाँकी {skipped})
           </div>
           {timedMode && (
             <div className="px-3 py-2 rounded-xl bg-rose-100 text-rose-900 dark:bg-rose-950 dark:text-rose-300 font-mono font-bold inline-flex items-center gap-1">
@@ -119,6 +160,45 @@ export default function McqPage() {
         </div>
       </div>
 
+      {/* Unlimited Gemini MCQ Generator Bar */}
+      <div className="card-surface p-4 flex flex-wrap items-center justify-between gap-3 border-l-4 border-[var(--accent-crimson)]">
+        <div className="text-xs sm:text-sm">
+          <div className="font-bold flex items-center gap-1.5">
+            <Sparkles className="w-4 h-4 text-crimson" />
+            असीमित AI प्रश्न उत्पादन (Unlimited Gemini MCQ Engine)
+          </div>
+          <div className="text-xs text-muted">
+            कुनै पनि विषय र स्तर छान्नुहोस् — नयाँ द्विभाषी MCQ हरू तुरुन्तै उत्पादन भई तपाईंको Neon प्रश्न बैंकमा थपिन्छन्।
+          </div>
+        </div>
+        <div className="flex items-center gap-2 text-xs">
+          <select
+            value={genCount}
+            onChange={(e) => setGenCount(Number(e.target.value))}
+            className="px-2.5 py-2 rounded-lg subtle-surface font-bold"
+          >
+            <option value={5}>+५ नयाँ प्रश्न</option>
+            <option value={10}>+१० नयाँ प्रश्न</option>
+            <option value={20}>+२० नयाँ प्रश्न</option>
+          </select>
+          <button
+            type="button"
+            onClick={generateUnlimitedMcqs}
+            disabled={generating}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[var(--brand)] text-[var(--bg-surface)] font-bold hover:opacity-90 disabled:opacity-50 transition"
+          >
+            {generating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
+            {generating ? "उत्पादन हुँदैछ..." : "नयाँ MCQ बनाउनुहोस्"}
+          </button>
+        </div>
+      </div>
+
+      {genBanner && (
+        <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800 text-xs font-bold">
+          {genBanner}
+        </div>
+      )}
+
       {/* Filters Toolbar */}
       <div className="card-surface p-4 flex flex-wrap items-center gap-2.5 text-xs">
         <select
@@ -126,16 +206,18 @@ export default function McqPage() {
           onChange={(e) => setSubject(e.target.value)}
           className="px-3 py-2 rounded-xl subtle-surface font-semibold"
         >
-          <option value="ALL">सबै विषय क्षेत्र</option>
+          <option value="ALL">सबै ११ विषय क्षेत्र ({questions.length})</option>
           <option value="NEPAL_BAGMATI_GK">नेपाल र बागमती GK</option>
           <option value="GOVERNANCE">शासन प्रणाली र संविधान</option>
           <option value="LAW">ऐन तथा कानुन</option>
           <option value="PUBLIC_ADMIN">सार्वजनिक प्रशासन र व्यवस्थापन</option>
+          <option value="CIVIL_SERVICE">निजामती सेवा र जनशक्ति (HRM)</option>
           <option value="ADMIN_APTITUDE">अभिरुचि परीक्षण (IQ/Aptitude)</option>
           <option value="LANGUAGE_COMPETENCY">नेपाली र अङ्ग्रेजी भाषा</option>
           <option value="ECONOMICS">अर्थशास्त्र र आर्थिक प्रशासन</option>
-          <option value="OFFICE_MGMT">कार्यालय र ICT</option>
-          <option value="IT_SKILL_INTERVIEW">IT सीप परीक्षण</option>
+          <option value="OFFICE_MGMT">कार्यालय र ई-गभर्नेन्स</option>
+          <option value="CONTEMPORARY_ISSUES">समसामयिक सामाजिक/विकास</option>
+          <option value="IT_SKILL_INTERVIEW">IT सीप र अन्तर्वार्ता</option>
         </select>
 
         <select
@@ -169,13 +251,13 @@ export default function McqPage() {
             timedMode ? "bg-amber-600 text-white" : "subtle-surface"
           }`}
         >
-          {timedMode ? "टाइमर बन्द" : "१० मिनेट टाइमर मोड"}
+          {timedMode ? "टाइमर बन्द" : "१० मिनेट टाइमर"}
         </button>
 
         <button
           type="button"
           onClick={() => loadQuestions(true)}
-          className="px-3 py-2 rounded-xl subtle-surface font-bold inline-flex items-center gap-1 hover:border-blue-500"
+          className="px-3 py-2 rounded-xl subtle-surface font-bold inline-flex items-center gap-1"
         >
           <Shuffle className="w-3.5 h-3.5" /> Random
         </button>
@@ -183,7 +265,7 @@ export default function McqPage() {
         <button
           type="button"
           onClick={() => setAnswers({})}
-          className="px-3 py-2 rounded-xl subtle-surface font-bold inline-flex items-center gap-1 hover:border-blue-500"
+          className="px-3 py-2 rounded-xl subtle-surface font-bold inline-flex items-center gap-1"
         >
           <RotateCcw className="w-3.5 h-3.5" /> Reset
         </button>
@@ -193,8 +275,15 @@ export default function McqPage() {
       {loading ? (
         <div className="card-surface p-8 text-center text-muted">प्रश्नहरू लोड हुँदैछन्...</div>
       ) : questions.length === 0 ? (
-        <div className="card-surface p-8 text-center text-muted">
-          यो फिल्टरमा कुनै प्रश्न भेटिएन। फिल्टर परिवर्तन गरी पुनः हेर्नुहोस्।
+        <div className="card-surface p-8 text-center space-y-3">
+          <p className="text-sm text-muted">यो विषयमा अहिले प्रश्न खाली छ — माथिको "नयाँ MCQ बनाउनुहोस्" बटन थिची तुरुन्तै असीमित प्रश्न सिर्जना गर्नुहोस्!</p>
+          <button
+            type="button"
+            onClick={generateUnlimitedMcqs}
+            className="px-4 py-2 rounded-xl bg-[var(--brand)] text-[var(--bg-surface)] text-xs font-bold"
+          >
+            ✨ अहिले नै {genCount} नयाँ प्रश्न बनाउनुहोस्
+          </button>
         </div>
       ) : (
         <div className="space-y-4">
@@ -204,12 +293,12 @@ export default function McqPage() {
               <div key={q.id} className="card-surface p-5 space-y-3.5">
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2 text-[11px]">
-                    <span className="font-mono font-bold px-2 py-0.5 rounded bg-blue-100 text-blue-900 dark:bg-blue-950 dark:text-blue-300">
+                    <span className="font-mono font-bold px-2 py-0.5 rounded subtle-surface">
                       #{qIdx + 1} • {q.unitCode}
                     </span>
                     <span className="px-2 py-0.5 rounded subtle-surface font-semibold">{q.difficulty}</span>
                     <span className="text-muted">
-                      {q.isPreviousYear ? "आधिकारिक विगत वर्ष" : "पाठ्यक्रम आधारित अभ्यास"}
+                      {q.isPreviousYear ? "आधिकारिक विगत वर्ष" : "आधिकारिक पाठ्यक्रम अभ्यास"}
                     </span>
                   </div>
                   <button
@@ -233,7 +322,7 @@ export default function McqPage() {
                   {q.options.map((opt, idx) => {
                     const isSelected = chosen === idx;
                     const isRight = idx === q.correctIndex;
-                    let cls = "subtle-surface hover:border-blue-500";
+                    let cls = "subtle-surface hover:border-[var(--text-primary)]";
                     if (chosen !== undefined) {
                       if (isRight) cls = "border-emerald-600 bg-emerald-50 dark:bg-emerald-950/50 border-2 font-bold";
                       else if (isSelected) cls = "border-rose-600 bg-rose-50 dark:bg-rose-950/50 border-2";
@@ -256,7 +345,7 @@ export default function McqPage() {
                 </div>
 
                 {chosen !== undefined && (
-                  <div className="p-3.5 rounded-xl bg-blue-50/80 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900 text-xs sm:text-sm space-y-1">
+                  <div className="p-3.5 rounded-xl subtle-surface border-l-4 border-[var(--accent-crimson)] text-xs sm:text-sm space-y-1">
                     <div>
                       <strong>विस्तृत व्याख्या:</strong> {lang === "en" ? q.explanationEn : q.explanationNe}
                     </div>

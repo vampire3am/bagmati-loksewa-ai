@@ -61,12 +61,39 @@ describe("Subjective Practice Evaluation", () => {
   });
 });
 
-describe("Official Bagmati 7th Level Syllabus Integrity", () => {
+import { scorePaper1Objective, scoreOfficialTyping, computeIntegratedMerit450 } from "../src/lib/scoring";
+
+describe("Official Bagmati 7th Level Syllabus & 450-Mark Scoring Engine", () => {
   it("matches exact 450 total marks and 20% Paper I negative marking from official PDF", () => {
     expect(OFFICIAL_SYLLABUS_META.totalMarks).toBe(450);
     const totalMarks = OFFICIAL_PAPERS.reduce((sum, p) => sum + p.fullMarks, 0);
     expect(totalMarks).toBe(450);
     expect(OFFICIAL_PAPERS[0].negativeMarkingPct).toBe(20);
     expect(OFFICIAL_PAPERS[0].durationMinutes).toBe(90);
+  });
+
+  it("calculates Paper I 20% negative marking and 40% pass threshold accurately", () => {
+    const res = scorePaper1Objective({ totalQuestions: 100, correct: 60, wrong: 20, skipped: 20, negativeMarkingPct: 20 });
+    expect(res.negativeDeduction).toBe(4);
+    expect(res.netScore).toBe(56);
+    expect(res.passed).toBe(true);
+  });
+
+  it("calculates official Nepali and English typing marks per syllabus pages 18-19", () => {
+    expect(scoreOfficialTyping("ne", 135, 10).netWpm).toBe(25);
+    expect(scoreOfficialTyping("ne", 135, 10).marks).toBe(2.5);
+    expect(scoreOfficialTyping("en", 160, 10).marks).toBe(2.5);
+    expect(scoreOfficialTyping("ne", 20, 5).marks).toBe(0);
+  });
+
+  it("enforces 100% Paper I carry-over and 40-mark minimum across all 4 written papers", () => {
+    const pass = computeIntegratedMerit450({ paper1: 70, paper2: 60, paper3: 60, paper4: 60, itSkill: 8, groupTest: 7, interview: 20 });
+    expect(pass.writtenTotal).toBe(250);
+    expect(pass.grandTotal).toBe(285);
+    expect(pass.passedAllWritten).toBe(true);
+
+    const fail = computeIntegratedMerit450({ paper1: 80, paper2: 38, paper3: 60, paper4: 60, itSkill: 8, groupTest: 7, interview: 20 });
+    expect(fail.passedAllWritten).toBe(false);
+    expect(fail.failedPapers.length).toBe(1);
   });
 });
