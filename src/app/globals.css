@@ -1,6 +1,10 @@
 @import "tailwindcss";
 
 :root {
+  --font-display: "Instrument Serif", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-devanagari: "Noto Sans Devanagari", system-ui, sans-serif;
+
   /* Perceptually uniform OKLCH palette — Warm Himalayan Alabaster & Deep Obsidian */
   --bg-page-light: oklch(98.4% 0.005 82);
   --bg-page-dark: oklch(13.5% 0.012 260);
